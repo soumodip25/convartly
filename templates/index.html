@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Converter</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --muted:#6b7385; --accent:#3b5bdb; --line:#e3e6ec; --err:#c92a2a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:640px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .tab { padding:12px 8px; border:1px solid var(--line); background:var(--card); border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; color:var(--ink); }
+  .tab.active { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:28px 12px; text-align:center; color:var(--muted); cursor:pointer; font-size:14px; }
+  .drop.over { border-color:var(--accent); background:#f0f3ff; }
+  ul#list { list-style:none; padding:0; margin:12px 0 0; font-size:14px; }
+  ul#list li { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); }
+  ul#list button { border:0; background:none; color:var(--err); cursor:pointer; font-size:13px; }
+  .opts { display:flex; gap:12px; margin-top:14px; font-size:14px; }
+  .opts label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; }
+  select { padding:8px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  button.go { width:100%; margin-top:16px; padding:13px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  button.go:disabled { opacity:.5; cursor:not-allowed; }
+  #msg { margin-top:12px; font-size:14px; min-height:20px; }
+  #msg.err { color:var(--err); }
+  #msg a { color:var(--accent); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>File Converter</h1>
+  <p class="sub">PDF ⇄ Word and Image ⇄ PDF. Files are processed on this server and deleted right after.</p>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="card">
+    <div class="drop" id="drop"></div>
+    <input type="file" id="file" hidden>
+    <ul id="list"></ul>
+    <div class="opts" id="optsw" hidden>
+      <label>Output style<select id="layout"><option value="edit">Editable text (recommended)</option><option value="exact">Exact layout (text boxes)</option></select></label>
+    </div>
+    <div class="opts" id="opts" hidden>
+      <label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
+      <label>Quality<select id="dpi"><option value="100">Low (100 dpi)</option><option value="150" selected>Standard (150 dpi)</option><option value="300">High (300 dpi)</option></select></label>
+    </div>
+    <button class="go" id="go" disabled>Convert</button>
+    <div id="msg"></div>
+  </div>
+</main>
+
+<script>
+const MODES = {
+  pdf2word: { label:"PDF → Word",  accept:".pdf",                                   multi:false, hint:"Drop a PDF here or click to choose" },
+  word2pdf: { label:"Word → PDF",  accept:".doc,.docx,.odt,.rtf",                    multi:false, hint:"Drop a Word file here or click to choose" },
+  img2pdf:  { label:"Image → PDF", accept:".jpg,.jpeg,.png,.bmp,.gif,.tif,.tiff,.webp", multi:true,  hint:"Drop one or more images (each becomes a page)" },
+  pdf2img:  { label:"PDF → Image", accept:".pdf",                                   multi:false, hint:"Drop a PDF here or click to choose" },
+};
+let mode = "pdf2word", files = [];
+const $ = id => document.getElementById(id);
+
+$("tabs").innerHTML = Object.entries(MODES).map(([k,m]) => `<button class="tab" data-m="${k}">${m.label}</button>`).join("");
+$("tabs").onclick = e => { if (e.target.dataset.m) setMode(e.target.dataset.m); };
+
+function setMode(m) {
+  mode = m; files = [];
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.m === m));
+  $("file").accept = MODES[m].accept; $("file").multiple = MODES[m].multi; $("file").value = "";
+  $("drop").textContent = MODES[m].hint;
+  $("opts").hidden = m !== "pdf2img"; $("optsw").hidden = m !== "pdf2word";
+  $("msg").textContent = ""; $("msg").className = "";
+  render();
+}
+function render() {
+  $("list").innerHTML = files.map((f,i) => `<li><span>${f.name}</span><button data-i="${i}">remove</button></li>`).join("");
+  $("go").disabled = !files.length;
+}
+function add(list) {
+  const arr = [...list];
+  files = MODES[mode].multi ? files.concat(arr) : arr.slice(0,1);
+  render();
+}
+$("list").onclick = e => { if (e.target.dataset.i) { files.splice(+e.target.dataset.i,1); render(); } };
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => add(e.target.files);
+["dragover","dragenter"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave","drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => add(e.dataTransfer.files));
+
+$("go").onclick = async () => {
+  const fd = new FormData();
+  files.forEach(f => fd.append("files", f));
+  if (mode === "pdf2img") { fd.append("format", $("format").value); fd.append("dpi", $("dpi").value); }
+  if (mode === "pdf2word") fd.append("layout", $("layout").value);
+  $("go").disabled = true; $("msg").className = ""; $("msg").textContent = "Converting…";
+  try {
+    const r = await fetch("/convert/" + mode, { method:"POST", body:fd });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Conversion failed"); }
+    const cd = r.headers.get("Content-Disposition") || "";
+    const name = (cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i) || [])[1] || "converted";
+    const url = URL.createObjectURL(await r.blob());
+    $("msg").innerHTML = `Done. <a href="${url}" download="${decodeURIComponent(name)}">Download ${decodeURIComponent(name)}</a>`;
+    const a = document.createElement("a"); a.href = url; a.download = decodeURIComponent(name); a.click();
+  } catch (e) { $("msg").className = "err"; $("msg").textContent = e.message; }
+  $("go").disabled = !files.length;
+};
+setMode("pdf2word");
+</script>
+</body>
+</html>

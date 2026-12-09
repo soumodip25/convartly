@@ -1,0 +1,7 @@
+flask
+img2pdf
+Pillow
+pdf2image
+pdfplumber
+python-docx
+# System: LibreOffice (soffice) and Poppler (pdftoppm)
