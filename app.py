@@ -12,12 +12,19 @@ MODES = {
     "word2pdf":  {"exts": {".doc", ".docx", ".odt", ".rtf"}, "multi": False},
     "img2pdf":   {"exts": c.IMAGE_EXTS, "multi": True},
     "pdf2img":   {"exts": {".pdf"}, "multi": False},
+    "ocr":       {"exts": c.IMAGE_EXTS | {".pdf"}, "multi": True},
 }
 
 
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/languages")
+def languages():
+    langs = c.ocr_languages()
+    return jsonify(available=bool(langs), languages=[{"code": l, "name": c.LANG_NAMES.get(l, l)} for l in langs])
 
 
 @app.route("/convert/<mode>", methods=["POST"])
@@ -42,17 +49,23 @@ def convert(mode):
             saved.append(p)
         out_dir = work / "out"; out_dir.mkdir()
         if mode == "pdf2word":
-            out = c.pdf_to_word(saved[0], out_dir, request.form.get("layout") == "exact")
+            out = c.pdf_to_word(saved[0], out_dir, request.form.get("layout") == "exact",
+                                request.form.get("lang", "eng"))
         elif mode == "word2pdf":
             out = c.word_to_pdf(saved[0], out_dir)
         elif mode == "img2pdf":
             out = c.images_to_pdf(saved, out_dir / "images.pdf")
+        elif mode == "ocr":
+            out = c.ocr_convert(saved, out_dir, request.form.get("output", "pdf"),
+                                request.form.get("lang", "eng"))
         else:
             out = c.pdf_to_images(saved[0], out_dir, request.form.get("format", "png"),
                                   int(request.form.get("dpi", 150)))
         data = out.read_bytes()
         resp = send_file(io.BytesIO(data), as_attachment=True, download_name=c._clean(out.stem) + out.suffix)
         return resp
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
     except Exception as e:
         return jsonify(error=f"Conversion failed: {e}"), 500
     finally:

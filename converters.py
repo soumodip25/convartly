@@ -35,7 +35,7 @@ def word_to_pdf(src, out_dir):
     return out
 
 
-def pdf_to_word(src, out_dir, keep_layout=False):
+def pdf_to_word(src, out_dir, keep_layout=False, lang="eng"):
     """Default: editable Word (flowing paragraphs, headings, tables, images).
     keep_layout=True (or scanned PDFs with no text): LibreOffice import, which preserves
     positions but places text in text boxes."""
@@ -47,11 +47,20 @@ def pdf_to_word(src, out_dir, keep_layout=False):
                 return out
         except Exception:
             pass
+    if not keep_layout and tesseract_available() and _is_scanned(src):
+        # Image-only PDF: read it with OCR so the Word file has real, editable text
+        return ocr_convert([src], out_dir, "docx", lang, out_name=_clean(src.stem))
     _soffice(["--infilter=writer_pdf_import", "--convert-to", "docx:MS Word 2007 XML",
               "--outdir", str(out_dir), str(src)], out_dir)
     if not out.exists() or out.stat().st_size == 0:
         raise RuntimeError("PDF to Word conversion failed.")
     return out
+
+
+def _is_scanned(src):
+    import pdfplumber
+    with pdfplumber.open(src) as pdf:
+        return not any((p.extract_text() or "").strip() for p in pdf.pages[:5])
 
 
 def _pdf_to_word_editable(src, out):
@@ -173,3 +182,140 @@ def pdf_to_images(src, out_dir, fmt="png", dpi=150):
         for p in files:
             zf.write(p, p.name)
     return z
+
+
+# ======================= OCR =======================
+import re
+OCR_DPI = 200
+OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", "40"))
+LANG_NAMES = {"eng": "English", "ben": "Bengali", "hin": "Hindi", "deu": "German", "fra": "French",
+              "spa": "Spanish", "ita": "Italian", "por": "Portuguese", "rus": "Russian", "ara": "Arabic",
+              "chi_sim": "Chinese (Simplified)", "chi_tra": "Chinese (Traditional)", "jpn": "Japanese",
+              "kor": "Korean", "tam": "Tamil", "tel": "Telugu", "urd": "Urdu", "mar": "Marathi",
+              "guj": "Gujarati", "pan": "Punjabi", "heb": "Hebrew", "ind": "Indonesian"}
+
+
+def tesseract_available():
+    return shutil.which("tesseract") is not None
+
+
+def ocr_languages():
+    if not tesseract_available():
+        return []
+    try:
+        import pytesseract
+        return sorted(l for l in pytesseract.get_languages(config="") if l != "osd")
+    except Exception:
+        return []
+
+
+def _check_lang(lang):
+    lang = (lang or "eng").strip()
+    if not re.fullmatch(r"[A-Za-z_]+(\+[A-Za-z_]+)*", lang):
+        raise ValueError("Invalid language.")
+    avail = ocr_languages()
+    for part in lang.split("+"):
+        if part not in avail:
+            raise ValueError(f"OCR language '{part}' is not installed. Installed: {', '.join(avail) or 'none'}.")
+    return lang
+
+
+def _iter_pages(srcs, dpi=OCR_DPI):
+    """Yield PIL images, one per page, across PDFs and image files (in order)."""
+    from PIL import ImageOps
+    import pypdf
+    total = 0
+    for s in srcs:
+        s = Path(s)
+        if s.suffix.lower() == ".pdf":
+            n = len(pypdf.PdfReader(str(s)).pages)
+            total += n
+            if total > OCR_MAX_PAGES:
+                raise ValueError(f"Too many pages (limit {OCR_MAX_PAGES}).")
+            for p in range(1, n + 1):
+                yield convert_from_path(str(s), dpi=dpi, first_page=p, last_page=p)[0].convert("RGB")
+        else:
+            total += 1
+            if total > OCR_MAX_PAGES:
+                raise ValueError(f"Too many pages (limit {OCR_MAX_PAGES}).")
+            yield ImageOps.exif_transpose(Image.open(s)).convert("RGB")
+
+
+def _prep(img):
+    from PIL import ImageOps
+    return ImageOps.autocontrast(ImageOps.grayscale(img))
+
+
+def _page_paragraphs(img, lang):
+    """Return list of (text, is_heading) paragraphs using Tesseract layout data."""
+    import pytesseract
+    from pytesseract import Output
+    d = pytesseract.image_to_data(_prep(img), lang=lang, output_type=Output.DICT)
+    pars, order = {}, []
+    for i, w in enumerate(d["text"]):
+        if not w.strip() or float(d["conf"][i]) < 0:
+            continue
+        key = (d["block_num"][i], d["par_num"][i])
+        if key not in pars:
+            pars[key] = {"lines": {}, "h": []}
+            order.append(key)
+        pars[key]["lines"].setdefault(d["line_num"][i], []).append(w)
+        pars[key]["h"].append(d["height"][i])
+    if not order:
+        return []
+    allh = sorted(h for k in order for h in pars[k]["h"])
+    med = allh[len(allh) // 2] or 1
+    out = []
+    for k in order:
+        text = " ".join(" ".join(ws) for _, ws in sorted(pars[k]["lines"].items()))
+        hs = sorted(pars[k]["h"])
+        out.append((text, hs[len(hs) // 2] > med * 1.3 and len(text) < 120))
+    return out
+
+
+def ocr_convert(srcs, out_dir, fmt="pdf", lang="eng", out_name=None):
+    """OCR PDFs/images -> 'pdf' (searchable), 'docx' (editable) or 'txt'."""
+    if not tesseract_available():
+        raise RuntimeError("Tesseract OCR is not installed on this machine.")
+    import pytesseract
+    lang = _check_lang(lang)
+    fmt = fmt.lower()
+    if fmt not in ("pdf", "docx", "txt"):
+        raise ValueError("Output must be pdf, docx or txt.")
+    out_dir = Path(out_dir)
+    base = out_name or (_clean(Path(srcs[0]).stem) + "_ocr")
+    out = out_dir / f"{base}.{fmt}"
+
+    if fmt == "pdf":
+        from pypdf import PdfWriter, PdfReader
+        w = PdfWriter()
+        for img in _iter_pages(srcs):
+            data = pytesseract.image_to_pdf_or_hocr(_prep(img), lang=lang, extension="pdf")
+            for pg in PdfReader(io.BytesIO(data)).pages:
+                w.add_page(pg)
+        with open(out, "wb") as f:
+            w.write(f)
+    elif fmt == "txt":
+        parts = []
+        for n, img in enumerate(_iter_pages(srcs), 1):
+            parts.append((f"--- Page {n} ---\n" if n > 1 else "") + pytesseract.image_to_string(_prep(img), lang=lang).strip())
+        out.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
+    else:
+        from docx import Document
+        from docx.shared import Pt
+        doc, first, found = Document(), True, False
+        for img in _iter_pages(srcs):
+            if not first:
+                doc.add_page_break()
+            first = False
+            for text, heading in _page_paragraphs(img, lang):
+                found = True
+                p = doc.add_paragraph()
+                r = p.add_run(text)
+                if heading:
+                    r.bold = True
+                    r.font.size = Pt(16)
+        if not found:
+            doc.add_paragraph("(No text was recognised.)")
+        doc.save(out)
+    return out

@@ -1,8 +1,10 @@
 flask
+gunicorn
 img2pdf
 Pillow
 pdf2image
 pdfplumber
 python-docx
-# System: LibreOffice (soffice) and Poppler (pdftoppm)
-gunicorn
+pypdf
+pytesseract
+# System programs: LibreOffice (soffice), Poppler (pdftoppm), Tesseract OCR (tesseract)
