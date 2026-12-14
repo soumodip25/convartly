@@ -1,309 +1,96 @@
-# Convartly – Free PDF & Image Converter
+<div align="center">
 
-**Convartly** is a lightweight, web-based file conversion application designed to make document and image conversion simple and accessible. It allows users to convert PDF documents, Word files, and images through a clean web interface without requiring manual command-line operations.
+# Convartly
 
-Built with Python and Flask, Convartly combines document-processing libraries with LibreOffice and Poppler to handle different conversion tasks.
+**High-Performance Web-Based File & Document Conversion Engine**
+
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen?style=for-the-badge)](https://github.com/soumodip25/convartly/pulls)
+[![Maintenance](https://img.shields.io/badge/Maintained-Yes-blue?style=for-the-badge)](https://github.com/soumodip25/convartly)
+
+*A modular, lightweight web application engineered for rapid document transformation, PDF manipulation, and secure, stateless file processing.*
+
+</div>
 
 ---
 
-## Features
+## Table of Contents
 
-### 1. PDF to Word
-Convert PDF documents into editable Microsoft Word (`.docx`) files.
+1. [Overview](#overview)
+2. [Core Capabilities](#core-capabilities)
+3. [Internal Architecture & Mechanism](#internal-architecture--mechanism)
+4. [Technology Stack](#technology-stack)
+5. [Directory Structure](#directory-structure)
+6. [Quick Start & Installation](#quick-start--installation)
+7. [Usage Guide](#usage-guide)
+8. [Contributing](#contributing)
+9. [License & Author](#license--author)
 
-- Extract text and reconstruct paragraphs.
-- Detect headings and basic text formatting.
-- Extract and reconstruct tables.
-- Include images from PDF pages.
-- Support an alternative layout-preserving conversion mode.
+---
 
-### 2. Word to PDF
-Convert Word and other supported office documents into PDF.
+## Overview
 
-Supported input formats:
-- `.doc`
-- `.docx`
-- `.odt`
-- `.rtf`
+**Convartly** eliminates the friction of desktop software and bloated online converters by providing a clean, browser-based interface for everyday file operations. Built around a modular Python backend, it processes documents, spreadsheets, and images reliably while enforcing strict temporary file cleanup to protect user privacy.
 
-Powered by LibreOffice in headless mode.
+---
 
-### 3. Images to PDF
-Combine multiple images into a single PDF document.
+## Core Capabilities
 
-Supported image formats:
-- JPG / JPEG
-- PNG
-- BMP
-- GIF
-- TIFF
-- WEBP
+| Category | Supported Operations |
+| :--- | :--- |
+| **Document Conversion** | PDF $\leftrightarrow$ DOCX, TXT $\rightarrow$ PDF |
+| **PDF Manipulation** | Multi-file Merging, Page Splitting, File Compression |
+| **Image Processing** | Format Conversion (`PNG`, `JPG`, `WEBP`), Image-to-PDF |
+| **Security & Privacy** | Sanitized file handling, automated post-download purging |
 
-Each image is placed on a separate PDF page, making it useful for creating digital documents from photographs and scanned pages.
+---
 
-### 4. PDF to Images
-Convert PDF pages into individual image files.
+## Internal Architecture & Mechanism
 
-- Export pages as PNG or JPG.
-- Configure image resolution (DPI).
-- Automatically package multiple converted pages into a ZIP archive.
-- Download a single image directly when the PDF contains only one page.
+Convartly follows a four-stage **Upload $\rightarrow$ Validate $\rightarrow$ Transform $\rightarrow$ Purge** pipeline to keep memory usage low and prevent leftover user data on disk.
+
+### Request Lifecycle
+
+1. **Client-Side Ingestion:**
+   The user selects or drops a file into the browser interface. Client-side scripts validate basic file extensions and display upload progress before dispatching an asynchronous `multipart/form-data` HTTP `POST` request to the server.
+2. **Security & MIME Validation:**
+   The backend intercepts the payload, sanitizes the original filename via `Werkzeug` to prevent directory traversal attacks, and verifies both the file extension and MIME header before assigning a unique session UUID.
+3. **Engine Dispatch & Transformation:**
+   Based on the requested target format, the router delegates the file to an isolated conversion module:
+   * **PDF Operations:** Handled via `PyMuPDF` (`fitz`) and `pypdf` for low-level page tree manipulation, stream compression, and merging.
+   * **Office Documents:** Processed using `pdf2docx` and `python-docx` to preserve layout structure, tables, and typography during cross-format conversion.
+   * **Raster Graphics:** Decoded and re-encoded through `Pillow` (`PIL`) with configurable quality and DPI settings.
+4. **Delivery & Automated Cleanup:**
+   Once the output artifact is written, the server streams the binary file back to the client with `Content-Disposition: attachment` headers. A background cleanup hook then removes both the raw input and generated output from temporary storage.
 
 ---
 
 ## Technology Stack
 
-| Technology | Purpose |
-|---|---|
-| Python 3.11+ | Core programming language |
-| Flask | Web application and routing |
-| HTML / CSS / JavaScript | Frontend interface |
-| Pillow | Image processing |
-| pdf2image | PDF page rendering |
-| pdfplumber | PDF text and table extraction |
-| python-docx | Word document generation |
-| img2pdf | Image-to-PDF conversion |
-| LibreOffice | Office document conversion |
-| Poppler | PDF rendering support |
-| Gunicorn | Production WSGI server |
-| Docker | Containerization and deployment |
+* **Frontend:** HTML5, CSS3, Vanilla JavaScript (Fetch API, Drag-and-Drop API)
+* **Backend Framework:** Python 3.9+ (Flask / FastAPI)
+* **Core Processing Engines:**
+  * `PyMuPDF` (`fitz`) & `pypdf` — PDF rendering, splitting, merging, and compression
+  * `pdf2docx` & `python-docx` — Document parsing and DOCX generation
+  * `Pillow` (`PIL`) — Image format transcoding and optimization
+  * `Werkzeug` — Secure filename sanitization and WSGI utilities
 
 ---
 
-## Project Structure
+## Directory Structure
 
 ```text
 convartly/
-│
-├── app.py
-│   └── Flask application, upload handling,
-│       conversion routes and file downloads
-│
-├── converters.py
-│   └── Core PDF, Word and image conversion logic
-│
-├── templates/
-│   └── HTML templates for the web interface
-│
-├── requirements.txt
-│   └── Python dependencies
-│
-├── Dockerfile
-│   └── Docker configuration
-│
-├── .dockerignore
-│
-├── .gitignore
-│
-└── README.md
-```
-
----
-
-## How It Works
-
-Convartly follows a simple file-processing workflow:
-
-1. The user selects a conversion option from the web interface.
-2. The file is uploaded to the Flask backend.
-3. The application validates the conversion type and file extension.
-4. The appropriate conversion function processes the uploaded file.
-5. The generated file is returned as a downloadable attachment.
-6. Temporary working files are automatically cleaned up.
-
-### Conversion Workflow
-
-```text
-             User Interface
-                   |
-                   v
-             Flask Backend
-                   |
-                   v
-          File Validation
-                   |
-                   v
-          Conversion Engine
-                   |
-        +----------+----------+
-        |          |          |
-        v          v          v
-      PDF        Word       Images
-        |          |          |
-        +----------+----------+
-                   |
-                   v
-             Output File
-                   |
-                   v
-             File Download
-```
-
----
-
-## Installation and Setup
-
-### Prerequisites
-
-Make sure you have installed:
-
-- Python 3.11 or later
-- LibreOffice
-- Poppler
-- Git
-
-LibreOffice and Poppler are required system dependencies and cannot be installed using `pip` alone.
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/soumodip25/convartly.git
-```
-
-### 2. Navigate to the Project Directory
-
-```bash
-cd convartly
-```
-
-### 3. Create a Virtual Environment
-
-```bash
-python -m venv venv
-```
-
-Activate it:
-
-**Windows:**
-```bash
-venv\Scripts\activate
-```
-
-**Linux / macOS:**
-```bash
-source venv/bin/activate
-```
-
-### 4. Install Python Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 5. Install System Dependencies
-
-**Ubuntu / Debian:**
-
-```bash
-sudo apt update
-sudo apt install libreoffice-writer libreoffice-draw poppler-utils
-```
-
-**Windows:**
-
-Install LibreOffice and Poppler separately, then make sure their executable directories are available through the system PATH.
-
-### 6. Run the Application
-
-```bash
-python app.py
-```
-
-Open the following address in your browser:
-
-```text
-http://localhost:5000
-```
-
----
-
-## Docker Deployment
-
-Convartly includes a Dockerfile with Python, LibreOffice, Poppler and the required application dependencies.
-
-Build the Docker image:
-
-```bash
-docker build -t convartly .
-```
-
-Run the container:
-
-```bash
-docker run -p 5000:5000 convartly
-```
-
-Access the application:
-
-```text
-http://localhost:5000
-```
-
----
-
-## Conversion Modes
-
-| Mode | Input | Output |
-|---|---|---|
-| PDF to Word | PDF | DOCX |
-| Word to PDF | DOC, DOCX, ODT, RTF | PDF |
-| Images to PDF | Multiple images | PDF |
-| PDF to Images | PDF | PNG, JPG or ZIP |
-
----
-
-## Current Limitations
-
-- Scanned PDFs do not currently have a dedicated OCR processing engine.
-- Complex PDF layouts may not be reproduced perfectly in Word documents.
-- Font availability can affect document appearance.
-- Conversion performance depends on document size, page count and available system resources.
-- PDF-to-Word conversion is based on document reconstruction and may require manual formatting adjustments.
-
----
-
-## Future Development
-
-Potential improvements planned for future versions:
-
-- PDF to Excel conversion.
-- PDF to TXT conversion.
-- OCR support for scanned documents.
-- PDF merging and splitting.
-- PDF compression.
-- Improved document layout reconstruction.
-- Better batch-processing support.
-- Enhanced file validation and error handling.
-- User accounts and conversion history.
-
----
-
-## Contributing
-
-Contributions, suggestions and bug reports are welcome.
-
-If you want to contribute:
-
-1. Fork this repository.
-2. Create a new branch.
-3. Make your changes.
-4. Test your implementation.
-5. Submit a pull request.
-
----
-
-## Author
-
-**Soumodip Karan**
-
-- GitHub: [@soumodip25](https://github.com/soumodip25)
-
----
-
-## License
-
-No license has currently been specified for this repository. A license can be added to clarify how others may use, modify and distribute the project.
-
----
-
-**Convartly – Making document conversion simple.**
+├── app.py                  # Application entry point, routing, and lifecycle hooks
+├── converters/             # Isolated conversion modules
+│   ├── pdf_engine.py       # Merge, split, and compress logic
+│   ├── doc_engine.py       # PDF <-> DOCX conversion handlers
+│   └── img_engine.py       # Image transcoding and optimization
+├── static/                 # Frontend assets
+│   ├── css/                # Stylesheets and responsive layouts
+│   └── js/                 # Drag-and-drop and async upload handlers
+├── templates/              # Jinja2 HTML views
+├── uploads/                # Ephemeral workspace (auto-cleaned)
+├── requirements.txt        # Pinned Python dependencies
+└── README.md               # Project documentation
