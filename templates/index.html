@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Convartly – The File Converter</title>
 <style>
   :root {
@@ -16,22 +16,30 @@
     --err: #ff6b6b;
   }
   * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
   body {
-    margin: 0; min-height: 100vh;
+    min-height: 100vh; min-height: 100dvh;
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--ink);
-    background:
-      radial-gradient(circle at 78% 30%, rgba(255,106,26,0.35), transparent 40%),
-      radial-gradient(circle at 100% 0%, rgba(255,120,40,0.25), transparent 35%),
-      radial-gradient(circle at 0% 100%, rgba(255,106,26,0.18), transparent 35%),
-      linear-gradient(160deg, #262b35 0%, #171a21 100%);
-    background-attachment: fixed;
+    background: #171a21;
+    overflow-x: hidden;
   }
-  body::before {
-    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .15;
+
+  /* FULL-SCREEN STATIC BACKGROUND (fixed, so it never moves when content changes) */
+  .bg {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(circle at 75% 40%, rgba(255,106,26,0.38), transparent 45%),
+      radial-gradient(circle at 100% 0%, rgba(255,120,40,0.25), transparent 38%),
+      radial-gradient(circle at 0% 100%, rgba(255,106,26,0.18), transparent 38%),
+      linear-gradient(160deg, #262b35 0%, #171a21 100%);
+  }
+  .bg::after {
+    content: ""; position: absolute; inset: 0; opacity: .12;
     background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
     background-size: 56px 56px;
   }
+
   .glass {
     background: var(--glass);
     border: 1px solid var(--border);
@@ -41,98 +49,145 @@
 
   /* NAV */
   nav {
-    position: relative; z-index: 1;
-    max-width: 1200px; margin: 28px auto 0; padding: 14px 24px;
-    display: flex; align-items: center; gap: 28px; border-radius: 16px;
+    position: relative; z-index: 5;
+    max-width: 1200px; margin: 14px auto 0; padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; border-radius: 16px;
   }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--ink); text-decoration: none; }
-  .logo-img { height: 40px; width: 40px; display: block; object-fit: contain; filter: invert(1); mix-blend-mode: screen; }
-  .links { display: flex; gap: 28px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--ink); text-decoration: none; }
+  .logo-img { height: 36px; width: 36px; object-fit: contain; filter: invert(1); mix-blend-mode: screen; }
+  .links { display: flex; gap: 24px; }
   .links a { color: var(--ink); text-decoration: none; font-size: 15px; opacity: .85; }
   .links a:hover { opacity: 1; }
+  .menu-btn {
+    display: none; width: 40px; height: 40px; border-radius: 10px; cursor: pointer;
+    background: var(--glass-strong); border: 1px solid var(--border); color: var(--ink); font-size: 20px;
+  }
+  .mobile-links { display: none; }
 
-  /* HERO */
+  /* HERO: text left, small converter right */
   .wrap {
-    position: relative; z-index: 1;
-    max-width: 1200px; margin: 0 auto; padding: 60px 24px 40px;
-    display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center;
-    min-height: calc(100vh - 120px);
+    max-width: 1200px; margin: 0 auto; padding: 28px 20px 16px;
+    display: grid; grid-template-columns: 1fr 400px; gap: 48px; align-items: center;
   }
   h1 {
-    font-size: clamp(44px, 6vw, 72px); line-height: 1.05; margin: 0 0 28px; font-weight: 800; letter-spacing: -0.02em;
-    text-shadow: 0 0 28px rgba(255,106,26,0.35);
+    font-size: clamp(36px, 4.4vw, 58px); line-height: 1.08; margin: 0 0 16px; font-weight: 800; letter-spacing: -0.02em;
+    text-shadow: 0 0 28px rgba(255,106,26,0.35); min-height: 3.3em;
   }
-  .lead { color: var(--muted); font-size: 18px; line-height: 1.6; margin: 0 0 40px; max-width: 480px; }
+  .type-cursor { display: inline-block; width: 3px; height: .9em; background: var(--accent); margin-left: 4px; vertical-align: -0.08em; animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .lead { color: var(--muted); font-size: 16px; line-height: 1.55; margin: 0 0 12px; max-width: 460px; }
   .lead .arrow { color: var(--accent); }
-  .tagline { color: var(--muted); font-size: 16px; margin-top: 120px; }
+  .tagline { color: var(--muted); font-size: 14px; margin: 0; }
 
-  /* CONVERTER CARD */
+  /* CONVERTER CARD (compact) */
   .stage { position: relative; }
-  .hero-photo { position: absolute; right: -90px; bottom: -40px; height: 115%; z-index: 0; pointer-events: none; opacity: .95; }
-  .panel { position: relative; z-index: 1; border-radius: 22px; padding: 28px; box-shadow: 0 30px 80px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08); }
+  .hero-photo {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  object-fit: cover; object-position: right center;
+  z-index: 0; pointer-events: none; opacity: .55;
+}
+  .panel { position: relative; z-index: 1; border-radius: 20px; padding: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08); }
   .badge {
-    position: absolute; z-index: 2; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 700; color: #fff;
-    box-shadow: 0 10px 25px rgba(0,0,0,.35); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.25);
+    position: absolute; z-index: 2; padding: 6px 10px; border-radius: 9px; font-size: 12px; font-weight: 700; color: #fff;
+    box-shadow: 0 10px 25px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.25);
   }
-  .b-pdf  { top: -30px; right: 40px; background: #e03131; transform: rotate(10deg); }
-  .b-docx { top: 38%; right: -36px; background: #1c6fd9; transform: rotate(-8deg); }
-  .b-png  { bottom: 60px; right: -20px; background: #ff6a1a; transform: rotate(-12deg); }
-  .spark { position: absolute; right: -28px; bottom: -20px; color: rgba(255,255,255,.6); font-size: 26px; z-index: 2; }
+  .b-pdf  { top: -18px; right: 24px; background: #e03131; transform: rotate(10deg); }
+  .b-docx { top: 40%; right: -28px; background: #1c6fd9; transform: rotate(-8deg); }
+  .b-png  { bottom: 50px; right: -14px; background: #ff6a1a; transform: rotate(-12deg); }
+  .spark { position: absolute; right: -18px; bottom: -12px; color: rgba(255,255,255,.6); font-size: 20px; z-index: 2; }
 
-  .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
   .tab {
-    padding: 13px 10px; border-radius: 12px; cursor: pointer;
+    padding: 8px 6px; border-radius: 10px; cursor: pointer;
     background: var(--glass-strong); border: 1px solid var(--border);
-    color: var(--ink); font-size: 15px; font-weight: 600; font-family: inherit; transition: all .2s;
+    color: var(--ink); font-size: 13px; font-weight: 600; font-family: inherit; transition: all .2s;
   }
   .tab:hover { background: rgba(255,255,255,0.16); }
   .tab.active {
     border-color: var(--accent); color: #fff; background: rgba(255,106,26,0.12);
-    box-shadow: 0 0 18px rgba(255,106,26,0.45), inset 0 0 0 1px var(--accent);
+    box-shadow: 0 0 14px rgba(255,106,26,0.4), inset 0 0 0 1px var(--accent);
   }
   .drop {
-    border: 2px dashed rgba(255,106,26,0.7); border-radius: 16px;
-    padding: 36px 16px; text-align: center; cursor: pointer;
+    border: 2px dashed rgba(255,106,26,0.7); border-radius: 14px;
+    padding: 14px 10px; text-align: center; cursor: pointer;
     background: rgba(255,255,255,0.03); transition: background .2s;
   }
   .drop:hover, .drop.over { background: rgba(255,106,26,0.08); }
-  .drop .icon { font-size: 36px; opacity: .85; }
-  .drop .title { font-size: 19px; font-weight: 600; margin-top: 10px; }
-  .drop .hint { color: var(--muted); font-size: 14px; margin-top: 6px; }
-  ul#list { list-style: none; padding: 0; margin: 14px 0 0; font-size: 14px; }
-  ul#list li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
-  ul#list button { border: 0; background: none; color: var(--err); cursor: pointer; font-size: 13px; }
-  .opts { display: flex; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
-  .opts label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; flex: 1; min-width: 160px; }
+  .drop .icon { font-size: 22px; opacity: .85; }
+  .drop .title { font-size: 14px; font-weight: 600; margin-top: 4px; }
+  .drop .hint { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  ul#list { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; max-height: 80px; overflow-y: auto; }
+  ul#list li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 4px; border-bottom: 1px solid var(--border); }
+  ul#list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul#list button { border: 0; background: none; color: var(--err); cursor: pointer; font-size: 12px; }
+
+  /* ADVANCED: clear pill button with chevron */
+  .adv-wrap { margin-top: 10px; }
+  .adv-wrap[hidden] { display: none; }
+  .adv-btn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; border-radius: 10px; cursor: pointer;
+    background: rgba(255,106,26,0.08); border: 1px solid rgba(255,106,26,0.55);
+    color: var(--ink); font-size: 13px; font-weight: 600; font-family: inherit;
+    transition: background .2s, border-color .2s;
+  }
+  .adv-btn:hover { background: rgba(255,106,26,0.16); border-color: var(--accent); }
+  .adv-btn .chev { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: 11px; transition: transform .25s; }
+  .adv-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .adv-body { margin-top: 8px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,0.18); border: 1px solid var(--border); }
+  .adv-body[hidden] { display: none; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opts[hidden] { display: none !important; }
+  .opts label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; }
   select {
-    padding: 11px 12px; border-radius: 10px; font-size: 15px; font-family: inherit;
+    padding: 8px 9px; border-radius: 9px; font-size: 13px; font-family: inherit; width: 100%;
     background: rgba(255,255,255,0.08); color: var(--ink); border: 1px solid var(--border); color-scheme: dark;
   }
+
   button.go {
-    width: 100%; margin-top: 22px; padding: 16px; border: 0; border-radius: 12px;
+    width: 100%; margin-top: 10px; padding: 11px; border: 0; border-radius: 11px;
     background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff;
-    font-size: 17px; font-weight: 700; cursor: pointer; font-family: inherit;
-    box-shadow: 0 10px 30px rgba(255,106,26,0.4);
+    font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
+    box-shadow: 0 10px 26px rgba(255,106,26,0.4);
   }
   button.go:hover:not(:disabled) { filter: brightness(1.07); }
   button.go:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
-  #msg { margin-top: 14px; font-size: 14px; min-height: 20px; color: var(--muted); }
+  #msg { margin-top: 8px; font-size: 13px; min-height: 16px; color: var(--muted); }
   #msg.err { color: var(--err); }
   #msg a { color: var(--accent-2); font-weight: 600; }
 
+  /* RESPONSIVE */
   @media (max-width: 900px) {
-    .wrap { grid-template-columns: 1fr; padding-top: 32px; min-height: 0; }
-    .tagline { margin-top: 24px; }
+    nav { margin-top: 10px; }
     .links { display: none; }
-    nav { justify-content: space-between; }
+    .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+    .mobile-links.open { display: flex; flex-direction: column; gap: 4px; margin: 8px 20px 0; padding: 10px; border-radius: 14px; }
+    .mobile-links a { color: var(--ink); text-decoration: none; padding: 10px; border-radius: 10px; font-size: 15px; }
+    .mobile-links a:hover { background: var(--glass-strong); }
+    .wrap { grid-template-columns: 1fr; gap: 18px; padding: 18px 16px 28px; }
+    .hero-text { text-align: center; }
+    .lead { margin-left: auto; margin-right: auto; }
     .hero-photo, .spark { display: none; }
+    .b-pdf { right: 8px; top: -12px; }
+    .b-docx { right: 4px; }
+    .b-png { right: 4px; }
+    .stage { width: 100%; max-width: 420px; margin: 0 auto; }
   }
+  @media (max-width: 480px) {
+    h1 { font-size: 34px; }
+    .lead { font-size: 15px; }
+    .panel { padding: 14px; border-radius: 18px; }
+    .opts { grid-template-columns: 1fr; }
+    .tab { font-size: 12px; padding: 8px 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<div class="bg" aria-hidden="true"></div>
 
 <nav class="glass">
-  <a class="brand" href="#">
+  <a class="brand" href="/">
     <img src="/static/logo.png" alt="" class="logo-img"><span>Convartly</span>
   </a>
   <div class="links">
@@ -142,11 +197,19 @@
     <a href="#" data-go="pdf2img">PDF to Image</a>
     <a href="#" data-go="ocr">OCR</a>
   </div>
+  <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
 </nav>
+<div class="glass mobile-links" id="mobileLinks">
+  <a href="#" data-go="pdf2word">PDF to Word</a>
+  <a href="#" data-go="word2pdf">Word to PDF</a>
+  <a href="#" data-go="img2pdf">Image to PDF</a>
+  <a href="#" data-go="pdf2img">PDF to Image</a>
+  <a href="#" data-go="ocr">OCR</a>
+</div>
 
 <section class="wrap">
-  <div>
-    <h1>Convartly<br>The File<br>Converter</h1>
+  <div class="hero-text">
+    <h1 aria-label="Convartly The File Converter"><span id="typeA"></span><br><span id="typeB"></span><span class="type-cursor" id="cursor"></span></h1>
     <p class="lead">PDF <span class="arrow">⇄</span> Word and Image <span class="arrow">⇄</span> PDF.<br>Files are processed on this server and deleted right after.</p>
     <p class="tagline">Fast. Secure. 100% Confidential.</p>
   </div>
@@ -155,7 +218,7 @@
     <span class="badge b-pdf">PDF</span>
     <span class="badge b-docx">DOCX</span>
     <span class="badge b-png">PNG</span>
-        <img class="hero-photo" src="/static/hero.png" alt="" onerror="this.remove()">
+       <img class="hero-photo" src="/static/hero.png" alt="" onerror="this.remove()">
 
     <div class="glass panel">
       <div class="tabs" id="tabs"></div>
@@ -163,24 +226,31 @@
       <div class="drop" id="drop">
         <div class="icon">🗎</div>
         <div class="title" id="droptitle">Drop a PDF here or click to choose</div>
-        <div class="hint" id="drophint">Supports PDF, DOCX, PNG, JPG up to 100MB</div>
+        <div class="hint" id="drophint">Supports PDF up to 100MB</div>
       </div>
       <input type="file" id="file" hidden>
       <ul id="list"></ul>
 
-      <div class="opts" id="optsw" hidden>
-        <label>Output style<select id="layout"><option value="edit">Editable text (recommended)</option><option value="exact">Exact layout (text boxes)</option></select></label>
-      </div>
-      <div class="opts" id="optsocr" hidden>
-        <label>Output<select id="output"><option value="pdf">Searchable PDF</option><option value="docx">Word (editable)</option><option value="txt">Plain text</option></select></label>
-      </div>
-      <div class="opts" id="optslang" hidden>
-        <label>Language<select id="lang1"></select></label>
-        <label>Also recognise<select id="lang2"><option value="">None</option></select></label>
-      </div>
-      <div class="opts" id="opts" hidden>
-        <label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
-        <label>Quality<select id="dpi"><option value="100">Low (100 dpi)</option><option value="150" selected>Standard (150 dpi)</option><option value="300">High (300 dpi)</option></select></label>
+      <div class="adv-wrap" id="advWrap">
+        <button type="button" class="adv-btn" id="advBtn" aria-expanded="false" aria-controls="advBody">
+          <span>⚙ Advanced options</span><span class="chev">▼</span>
+        </button>
+        <div class="adv-body" id="advBody" hidden>
+          <div class="opts" id="optsw" hidden>
+            <label>Output style<select id="layout"><option value="edit">Editable text (recommended)</option><option value="exact">Exact layout (text boxes)</option></select></label>
+          </div>
+          <div class="opts" id="optsocr" hidden>
+            <label>Output<select id="output"><option value="pdf">Searchable PDF</option><option value="docx">Word (editable)</option><option value="txt">Plain text</option></select></label>
+          </div>
+          <div class="opts" id="optslang" hidden>
+            <label>Language<select id="lang1"><option value="eng">English</option></select></label>
+            <label>Also recognise<select id="lang2"><option value="">None</option></select></label>
+          </div>
+          <div class="opts" id="opts" hidden>
+            <label>Format<select id="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select></label>
+            <label>Quality<select id="dpi"><option value="100">Low (100 dpi)</option><option value="150" selected>Standard (150 dpi)</option><option value="300">High (300 dpi)</option></select></label>
+          </div>
+        </div>
       </div>
 
       <button class="go" id="go" disabled>Convert →</button>
@@ -191,20 +261,67 @@
 
 <script>
 const MODES = {
-  pdf2word: { label:"PDF → Word",  accept:".pdf",  multi:false, hint:"Drop a PDF here or click to choose", sub:"Supports PDF up to 100MB" },
-  word2pdf: { label:"Word → PDF",  accept:".doc,.docx,.odt,.rtf", multi:false, hint:"Drop a Word file here or click to choose", sub:"Supports DOC, DOCX, ODT, RTF up to 100MB" },
-  img2pdf:  { label:"Image → PDF", accept:".jpg,.jpeg,.png,.bmp,.gif,.tif,.tiff,.webp", multi:true, hint:"Drop one or more images (each becomes a page)", sub:"Supports PNG, JPG, BMP, GIF, TIFF, WEBP up to 100MB" },
-  pdf2img:  { label:"PDF → Image", accept:".pdf",  multi:false, hint:"Drop a PDF here or click to choose", sub:"Supports PDF up to 100MB" },
-  ocr:      { label:"OCR (Scan → Text)", accept:".pdf,.jpg,.jpeg,.png,.bmp,.gif,.tif,.tiff,.webp", multi:true, hint:"Drop a scanned PDF or photos of documents", sub:"Supports PDF, PNG, JPG, TIFF up to 100MB" },
+  pdf2word: { label:"PDF → Word",  accept:".pdf",  multi:false, hint:"Drop a PDF here or click to choose", sub:"Supports PDF up to 100MB", adv:true },
+  word2pdf: { label:"Word → PDF",  accept:".doc,.docx,.odt,.rtf", multi:false, hint:"Drop a Word file here or click to choose", sub:"Supports DOC, DOCX, ODT, RTF up to 100MB", adv:false },
+  img2pdf:  { label:"Image → PDF", accept:".jpg,.jpeg,.png,.bmp,.gif,.tif,.tiff,.webp", multi:true, hint:"Drop one or more images (each becomes a page)", sub:"PNG, JPG, BMP, GIF, TIFF, WEBP up to 100MB", adv:false },
+  pdf2img:  { label:"PDF → Image", accept:".pdf",  multi:false, hint:"Drop a PDF here or click to choose", sub:"Supports PDF up to 100MB", adv:true },
+  ocr:      { label:"OCR (Scan → Text)", accept:".pdf,.jpg,.jpeg,.png,.bmp,.gif,.tif,.tiff,.webp", multi:true, hint:"Drop a scanned PDF or photos of documents", sub:"PDF, PNG, JPG, TIFF up to 100MB", adv:true },
 };
 let mode = "pdf2word", files = [];
 const $ = id => document.getElementById(id);
 
+/* Repeating typing animation for the headline */
+(function typeHeadline() {
+  const lines = ["Convartly", "The File Converter"];
+  const a = $("typeA"), b = $("typeB"), cursor = $("cursor");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    a.textContent = lines[0]; b.textContent = lines[1];
+    cursor.style.display = "none";
+    return;
+  }
+  const TYPE = 90, DELETE = 45, HOLD = 1600, GAP = 400;
+  let line = 0, ci = 0, deleting = false;
+
+  function tick() {
+    const target = line === 0 ? a : b;
+    const other = line === 0 ? b : a;
+    const text = lines[line];
+
+    if (!deleting) {
+      ci++;
+      target.textContent = text.slice(0, ci);
+      if (ci < text.length) return setTimeout(tick, TYPE);
+      deleting = true;
+      return setTimeout(tick, HOLD);
+    }
+
+    ci--;
+    target.textContent = text.slice(0, ci);
+    if (ci > 0) return setTimeout(tick, DELETE);
+
+    // finished deleting this line: move to the next one, or restart
+    deleting = false;
+    line = (line + 1) % lines.length;
+    other.textContent = "";
+    setTimeout(tick, GAP);
+  }
+  setTimeout(tick, 300);
+})();
+
+/* Advanced options toggle */
+$("advBtn").onclick = () => {
+  const open = $("advBody").hidden;
+  $("advBody").hidden = !open;
+  $("advBtn").setAttribute("aria-expanded", String(open));
+};
+
 $("tabs").innerHTML = Object.entries(MODES).map(([k,m]) => `<button class="tab" data-m="${k}">${m.label}</button>`).join("");
 $("tabs").onclick = e => { if (e.target.dataset.m) setMode(e.target.dataset.m); };
 
-document.querySelectorAll(".links a[data-go]").forEach(a => a.onclick = e => {
+$("menuBtn").onclick = () => $("mobileLinks").classList.toggle("open");
+document.querySelectorAll("[data-go]").forEach(a => a.onclick = e => {
   e.preventDefault();
+  $("mobileLinks").classList.remove("open");
   setMode(a.dataset.go);
   document.querySelector(".panel").scrollIntoView({ behavior:"smooth", block:"center" });
 });
@@ -215,6 +332,10 @@ function setMode(m) {
   $("file").accept = MODES[m].accept; $("file").multiple = MODES[m].multi; $("file").value = "";
   $("droptitle").textContent = MODES[m].hint;
   $("drophint").textContent = MODES[m].sub;
+  // Advanced section is only shown for modes that have options; always starts closed
+  $("advWrap").hidden = !MODES[m].adv;
+  $("advBody").hidden = true;
+  $("advBtn").setAttribute("aria-expanded", "false");
   $("opts").hidden = m !== "pdf2img"; $("optsw").hidden = m !== "pdf2word"; $("optsocr").hidden = m !== "ocr";
   $("optslang").hidden = !(m === "ocr" || m === "pdf2word");
   $("msg").textContent = ""; $("msg").className = "";
@@ -248,13 +369,14 @@ $("go").onclick = async () => {
     const r = await fetch("/convert/" + mode, { method:"POST", body:fd });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Conversion failed"); }
     const cd = r.headers.get("Content-Disposition") || "";
-    const name = (cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i) || [])[1] || "converted";
+    const name = decodeURIComponent((cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i) || [])[1] || "converted");
     const url = URL.createObjectURL(await r.blob());
-    $("msg").innerHTML = `Done. <a href="${url}" download="${decodeURIComponent(name)}">Download ${decodeURIComponent(name)}</a>`;
-    const a = document.createElement("a"); a.href = url; a.download = decodeURIComponent(name); a.click();
+    $("msg").innerHTML = `Done. <a href="${url}" download="${name}">Download ${name}</a>`;
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   } catch (e) { $("msg").className = "err"; $("msg").textContent = e.message; }
   $("go").disabled = !files.length;
 };
+
 fetch("/languages").then(r => r.json()).then(j => {
   const list = j.languages.length ? j.languages : [{code:"eng", name:"English"}];
   const opt = l => `<option value="${l.code}">${l.name}</option>`;
@@ -262,6 +384,7 @@ fetch("/languages").then(r => r.json()).then(j => {
   $("lang1").value = list.some(l => l.code === "eng") ? "eng" : list[0].code;
   $("lang2").innerHTML = '<option value="">None</option>' + list.map(opt).join("");
 }).catch(() => { $("lang1").innerHTML = '<option value="eng">English</option>'; });
+
 setMode("pdf2word");
 </script>
 </body>
