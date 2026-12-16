@@ -7,6 +7,20 @@ import converters as c
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100 MB
 
+
+@app.after_request
+def set_security_headers(resp):
+    # The page has one inline <script> and no inline styles or external assets.
+    resp.headers.setdefault("Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        "connect-src 'self' blob:; object-src 'none'; base-uri 'self'; "
+        "frame-ancestors 'none'")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return resp
+
 MODES = {
     "pdf2word":  {"exts": {".pdf"}, "multi": False},
     "word2pdf":  {"exts": {".doc", ".docx", ".odt", ".rtf"}, "multi": False},
